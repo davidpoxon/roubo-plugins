@@ -7,11 +7,20 @@
 # person: the merge runner reads the sign-off from the git configuration of the
 # operator who runs the merge.
 
+# The version of the policy schema that this file is written for. The delivery
+# tools refuse a file whose schema they do not read, so a later change of the
+# schema cannot be read against rules written for this one.
+schema = 1
+
 [identity]
 # The delivery agents push branches and open pull requests through the GitHub
 # App, so each branch is pushed by the bot and the operator can review and
 # approve it as a different account.
 push = "poxon-agent[bot]"
+
+# The operator approves each pull request before the merge, as the first merge
+# command does, so the approval comes from an account other than the pusher.
+approve = "davidpoxon"
 
 # Only the operator merges. A bot cannot certify the DCO, so the merge, and the
 # approval before it, are acts of the operator's own account.
@@ -51,14 +60,9 @@ commands = [
 [tests]
 # `npm ci` installs the exact versions of the lock file, as each CI job does,
 # and its `prepare` script wires the commit-msg hook.
-setup = [
-  ["npm", "ci"],
-]
+setup = "npm ci"
 
 # The type check and the lint are fast and need no build, so they are the
-# suite that a delivery runs. The build, the coverage run and the release
-# script tests stay in the `pr-check` workflow of CI.
-suite = [
-  ["npm", "run", "typecheck"],
-  ["npm", "run", "lint"],
-]
+# suite that a delivery runs, the type check first. The build, the coverage
+# run and the release script tests stay in the `pr-check` workflow of CI.
+suite = "npm run typecheck && npm run lint"
