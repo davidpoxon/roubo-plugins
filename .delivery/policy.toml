@@ -1,11 +1,12 @@
 # Delivery policy of roubo-plugins.
 #
-# The delivery tools read this file to learn who pushes and who merges in this
-# repository, which checks a pull request must pass, whether a merge carries a
-# sign-off, and the exact commands that merge a pull request. Each rule below
-# carries a comment with its reason. The file holds no name or address of a
-# person: the merge runner reads the sign-off from the git configuration of the
-# operator who runs the merge.
+# The delivery tools read this file to learn who pushes, who approves and who
+# merges in this repository, which checks a pull request must pass, whether a
+# merge carries a sign-off, the exact commands that merge a pull request, and
+# the setup and suite commands that a delivery runs. Each rule below carries a
+# comment with its reason. The file names each account by its login and holds
+# no name or email address for the sign-off: the merge runner reads the
+# sign-off from the git configuration of the operator who runs the merge.
 
 # The version of the policy schema that this file is written for. The delivery
 # tools refuse a file whose schema they do not read, so a later change of the
@@ -58,11 +59,16 @@ commands = [
 ]
 
 [tests]
+# Each key of this table holds one shell command string, as the policy schema
+# types it, unlike the merge commands above, which no shell reads.
+#
 # `npm ci` installs the exact versions of the lock file, as each CI job does,
 # and its `prepare` script wires the commit-msg hook.
 setup = "npm ci"
 
 # The type check and the lint are fast and need no build, so they are the
-# suite that a delivery runs, the type check first. The build, the coverage
-# run and the release script tests stay in the `pr-check` workflow of CI.
+# suite that a delivery runs. The suite is one string, so `&&` joins the two
+# commands: the type check runs first, and the lint runs only when it passes.
+# The build, the format check, the coverage run and the release script tests
+# stay in the `pr-check` workflow of CI.
 suite = "npm run typecheck && npm run lint"
