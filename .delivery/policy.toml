@@ -1,0 +1,74 @@
+# Delivery policy of roubo-plugins.
+#
+# The delivery tools read this file to learn who pushes, who approves and who
+# merges in this repository, which checks a pull request must pass, whether a
+# merge carries a sign-off, the exact commands that merge a pull request, and
+# the setup and suite commands that a delivery runs. Each rule below carries a
+# comment with its reason. The file names each account by its login and holds
+# no name or email address for the sign-off: the merge runner reads the
+# sign-off from the git configuration of the operator who runs the merge.
+
+# The version of the policy schema that this file is written for. The delivery
+# tools refuse a file whose schema they do not read, so a later change of the
+# schema cannot be read against rules written for this one.
+schema = 1
+
+[identity]
+# The delivery agents push branches and open pull requests through the GitHub
+# App, so each branch is pushed by the bot and the operator can review and
+# approve it as a different account.
+push = "poxon-agent[bot]"
+
+# The operator approves each pull request before the merge, as the first merge
+# command does, so the approval comes from an account other than the pusher.
+approve = "davidpoxon"
+
+# Only the operator merges. A bot cannot certify the DCO, so the merge, and the
+# approval before it, are acts of the operator's own account.
+merge = "davidpoxon"
+
+[checks]
+# The rulesets of `main` name the required status checks, so the tools read
+# them from the branch rules rather than keeping a second list here that could
+# drift from them.
+required_from = "branch_rules"
+
+[signoff]
+# The rulesets of `main` require the check `dco / DCO sign-off`. The bot's
+# commits carry no sign-off, so the operator signs off the squash commit at
+# merge time.
+merge = true
+
+[merge]
+# The repository merges each pull request as one squash commit, which keeps
+# `main` linear and lets the operator's sign-off cover the whole change.
+method = "squash"
+
+# Argument lists that no shell reads. The runner fills `{pr}` with the pull
+# request number, `{head}` with the head commit that was reviewed, and
+# `{signoff}` with the operator's sign-off line.
+#
+# The first command approves, so the pull request records the operator's
+# review of the head that the operator then merges. The second command merges:
+# `--match-head-commit` refuses a head that moved after the review, and
+# `--body` replaces the squash body with the sign-off that the DCO check reads.
+# No release script of this repository reads the squash body.
+commands = [
+  ["gh", "pr", "review", "{pr}", "--approve"],
+  ["gh", "pr", "merge", "{pr}", "--squash", "--match-head-commit", "{head}", "--body", "{signoff}"],
+]
+
+[tests]
+# Each key of this table holds one shell command string, as the policy schema
+# types it, unlike the merge commands above, which no shell reads.
+#
+# `npm ci` installs the exact versions of the lock file, as each CI job does,
+# and its `prepare` script wires the commit-msg hook.
+setup = "npm ci"
+
+# The type check and the lint are fast and need no build, so they are the
+# suite that a delivery runs. The suite is one string, so `&&` joins the two
+# commands: the type check runs first, and the lint runs only when it passes.
+# The build, the format check, the coverage run and the release script tests
+# stay in the `pr-check` workflow of CI.
+suite = "npm run typecheck && npm run lint"
