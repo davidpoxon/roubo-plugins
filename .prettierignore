@@ -12,3 +12,7 @@ package-lock.json
 .roubo
 .ship
 .claude/settings.local.json
+# A vendored copy of GitHub's gh-stack skill, written by `gh skill install` and
+# refreshed by `gh skill update`. Reformatting it here would make every update a
+# diff against upstream.
+.claude/skills/gh-stack

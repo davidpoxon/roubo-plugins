@@ -11,3 +11,16 @@ obtain a copy of the License in the accompanying LICENSE file or at:
 The name "Roubo" and the Roubo logomark are trademarks of David Poxon.
 The Apache License does not grant permission to use these marks. See
 TRADEMARK.md for the trademark policy.
+
+---
+
+Third-party agent skill
+
+This repository holds a copy of the gh-stack agent skill
+(https://github.com/github/gh-stack) in .claude/skills/gh-stack/. It guides
+coding agents that work in the repository and is not part of the plugins. It
+is licensed under the MIT License and is not covered by the Apache License.
+
+gh-stack skill
+Copyright GitHub, Inc.
+Licence text: .claude/skills/gh-stack/LICENSE
