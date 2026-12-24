@@ -41,10 +41,14 @@ for (const status of EXCLUDED_STATUSES) {
     problems.push(`defaultIntegrationConfig.excludedStatuses has no "${status}" (IP-TC-124).`);
   }
 }
-for (const status of shipped) {
+for (const [index, status] of shipped.entries()) {
   if (!EXCLUDED_STATUSES.includes(status)) {
     problems.push(
       `defaultIntegrationConfig.excludedStatuses has "${status}", which is not a decided default (IP-TC-124).`,
+    );
+  } else if (shipped.indexOf(status) !== index) {
+    problems.push(
+      `defaultIntegrationConfig.excludedStatuses has "${status}" more than once (IP-TC-124).`,
     );
   }
 }
