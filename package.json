@@ -27,6 +27,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.typecheck.json",
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix --max-warnings 0",
+    "lint:manifest-defaults": "node scripts/manifest-defaults-guard.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
@@ -39,7 +40,8 @@
     "globals": "17.14.0",
     "prettier": "3.10.1",
     "typescript-eslint": "8.74.0",
-    "vitest": "5.1.1"
+    "vitest": "5.1.1",
+    "yaml": "2.9.1"
   },
   "overrides": {
     "esbuild": "0.28.1"
