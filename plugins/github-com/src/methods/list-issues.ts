@@ -116,12 +116,8 @@ async function listFromRepo(
 
   const items: NormalizedIssue[] = result.items.map((raw) =>
     rawToNormalizedIssue(raw, {
-      blockedBy: (blocking.blockedBy[raw.number] ?? []).map((b) =>
-        formatIssueExternalId(repoFullName, b.number),
-      ),
-      blocks: (blocking.blocks[raw.number] ?? []).map((b) =>
-        formatIssueExternalId(repoFullName, b.number),
-      ),
+      blockedBy: blocking.blockedBy[raw.number],
+      blocks: blocking.blocks[raw.number],
     }),
   );
 
@@ -245,18 +241,8 @@ async function listFromProject(
     const repoFullName = node.content?.repository?.nameWithOwner ?? `${owner}/unknown`;
     const issueNumber = node.content?.number;
     const blocking = blockingByRepo.get(repoFullName);
-    const blockedBy =
-      issueNumber != null && blocking
-        ? (blocking.blockedBy[issueNumber] ?? []).map((b) =>
-            formatIssueExternalId(repoFullName, b.number),
-          )
-        : [];
-    const blocks =
-      issueNumber != null && blocking
-        ? (blocking.blocks[issueNumber] ?? []).map((b) =>
-            formatIssueExternalId(repoFullName, b.number),
-          )
-        : [];
+    const blockedBy = issueNumber != null ? blocking?.blockedBy[issueNumber] : undefined;
+    const blocks = issueNumber != null ? blocking?.blocks[issueNumber] : undefined;
 
     const normalized = projectNodeToNormalizedIssue(node, `${owner}/unknown`, {
       blockedBy,

@@ -1,5 +1,11 @@
 import type { NormalizedComment, NormalizedIssue } from "@roubo/plugin-sdk";
-import type { BlockedByNode, BlockingNode, ProjectV2Data, RawComment, RawIssue } from "./types.js";
+import type {
+  BlockedByNode,
+  ProjectV2Data,
+  RawComment,
+  RawIssue,
+  RelatedIssueNode,
+} from "./types.js";
 
 export const INTEGRATION_ID = "github-com";
 
@@ -137,28 +143,33 @@ export function projectNodeToNormalizedIssue(
 }
 
 /**
- * Walks the recursive blockedBy graph from a batched GraphQL response,
- * filtering closed issues and breaking cycles. Ported verbatim from the depth-3
- * walk in the Roubo host's former GitHub client.
+ * Walks the recursive blockedBy graph from a GraphQL response three levels deep,
+ * filtering closed issues and breaking cycles, and names each open blocker with
+ * `idOf`.
  */
 export function flattenBlockers(
   nodes: BlockedByNode[],
-  depth: number,
-  seen: Set<number>,
-): Array<{ number: number; title: string }> {
+  idOf: (node: RelatedIssueNode) => string,
+  depth = 3,
+  seen = new Set<string>(),
+): string[] {
   if (depth === 0) return [];
-  const result: Array<{ number: number; title: string }> = [];
+  const result: string[] = [];
   for (const node of nodes) {
-    if (node.state !== "OPEN" || seen.has(node.number)) continue;
-    seen.add(node.number);
-    result.push({ number: node.number, title: node.title });
+    const id = idOf(node);
+    if (node.state !== "OPEN" || seen.has(id)) continue;
+    seen.add(id);
+    result.push(id);
     if (node.blockedBy?.nodes) {
-      result.push(...flattenBlockers(node.blockedBy.nodes, depth - 1, seen));
+      result.push(...flattenBlockers(node.blockedBy.nodes, idOf, depth - 1, seen));
     }
   }
   return result;
 }
 
-export function openBlocks(nodes: BlockingNode[]): Array<{ number: number; title: string }> {
-  return nodes.filter((n) => n.state === "OPEN").map((n) => ({ number: n.number, title: n.title }));
+export function openBlocks(
+  nodes: RelatedIssueNode[],
+  idOf: (node: RelatedIssueNode) => string,
+): string[] {
+  return nodes.filter((n) => n.state === "OPEN").map(idOf);
 }
