@@ -1,6 +1,20 @@
 # CLAUDE.md
 
-This file holds two things: what to do before a push, and how a `product-dev:deliver-next` run publishes and merges its layers in this repository. For each other rule of `roubo-plugins`, the `CLAUDE.md` of the meta-repository `davidpoxon/roubo-development` is the authority: the commits, the prose and a stack outside a `deliver-next` run. That repository holds this one as a submodule, so its file is one folder above the root of this repository. In a worktree in another place, read it with `gh`.
+This file holds three things: how to ask for a decision, what to do before a push, and how a `product-dev:deliver-next` run publishes and merges its layers in this repository. For each other rule of `roubo-plugins`, the `CLAUDE.md` of the meta-repository `davidpoxon/roubo-development` is the authority: the commits, the prose and a stack outside a `deliver-next` run. That repository holds this one as a submodule, so its file is one folder above the root of this repository. In a worktree in another place, read it with `gh`.
+
+## Decisions
+
+When a decision is the user's to make, ask it with `AskUserQuestion`, at any point of the task. Never leave it as a question or an "if you want" offer in prose. This includes a choice that blocks the work, a criterion that looks wrong, and an optional follow-up at the end. Do not ask about a choice that the request, the code or these rules already settle: take it, and say so in the report.
+
+- Ask a decision that blocks the work when it comes up, and continue with the work that it does not block. Ask the other ones together, before the final report.
+- Ask at least one question for each decision, and at most four questions in each call. Make more calls when there are more decisions.
+- Put the context that the user needs in the question itself, because the user may not see the text before the call.
+- Always recommend one option, for each decision. Put it first, end its label with "(Recommended)", and give the reason in its description.
+- Give two to four options, each with a short consequence. When a decision has more alternatives, split it into more than one question. Or offer the strongest ones, and let the automatic "Other" answer cover the rest.
+- After the user answers, act on each answer in the same session, then report what you did.
+- A note that asks for no choice (a risk, a limit, an observation) stays in the report, not in a question.
+- An agent without `AskUserQuestion` (a subagent, or a headless `claude -p` run) does not make the decision itself. It returns each decision in its final report as a question. The question has two to four options, a short consequence for each, and the recommended option first, with the reason for it. A calling session then asks the user with `AskUserQuestion`. A headless run leaves the questions in its output for the person who ran it.
+- When an agent file, a brief or a skill says who makes a decision, or how to ask it, follow that instead. This includes a skill that needs a typed answer, or a question copied with no change.
 
 ## Before you push
 
