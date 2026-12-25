@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { ConfiguredSource } from "@roubo/plugin-sdk";
 import { addBlockedBy } from "../methods/add-blocked-by.js";
 import { applyTransition } from "../methods/apply-transition.js";
@@ -49,15 +49,21 @@ const related = (number: number, { state = "OPEN", repo = "foo/bar" } = {}) => (
   repository: { nameWithOwner: repo },
 });
 
-/** The GraphQL answer with the relationships of `foo/bar#42`; `after` is the cursor of a next page. */
+/**
+ * The GraphQL answer with the relationships of `foo/bar#42`. `after` is the cursor of
+ * a next page, `open` is how many open blockers GitHub counts, and `repo` is the name
+ * that GitHub has for `foo/bar`.
+ */
 const relationships = ({
-  blockedBy = [] as unknown[],
-  blocking = [] as unknown[],
+  blockedBy = [] as ReturnType<typeof related>[],
+  blocking = [] as ReturnType<typeof related>[],
   after = null as string | null,
+  open = blockedBy.filter((blocker) => blocker.state === "OPEN").length,
   repo = "foo/bar",
 } = {}) => ({
+  repository: { nameWithOwner: repo },
   node: {
-    repository: { nameWithOwner: repo },
+    issueDependenciesSummary: { blockedBy: open },
     blockedBy: { nodes: blockedBy, pageInfo: { hasNextPage: after !== null, endCursor: after } },
     blocking: { nodes: blocking, pageInfo: { hasNextPage: false } },
   },
@@ -91,6 +97,16 @@ describe("getIssue", () => {
     await expect(getIssue({ externalId: "foo/bar#42" })).rejects.toThrow("API rate limit exceeded");
   });
 
+  it("fails when GitHub counts an open blocker that the token cannot read (#184)", async () => {
+    mocks.mockOctokit.graphql.mockResolvedValueOnce(
+      relationships({ blockedBy: [related(7), related(8, { state: "CLOSED" })], open: 2 }),
+    );
+
+    await expect(getIssue({ externalId: "foo/bar#42" })).rejects.toThrow(
+      "GitHub counts 2 open blockers of foo/bar#42, and this token can read only 1 of them",
+    );
+  });
+
   it("names a blocker that was added at GitHub since the last read (#184)", async () => {
     mocks.mockOctokit.graphql
       .mockResolvedValueOnce(relationships())
@@ -111,7 +127,7 @@ describe("getIssue", () => {
       make: () => applyTransition({ externalId: "foo/bar#7", transition: "reopen" }),
     },
   ])("names a blocker that $change made, also with the counts of before (#184)", async (given) => {
-    let blockedBy: unknown[] = [];
+    let blockedBy: ReturnType<typeof related>[] = [];
     mocks.mockOctokit.graphql.mockImplementation(async (query: string) =>
       query.includes("node(id: $id)")
         ? relationships({ blockedBy })
@@ -136,12 +152,36 @@ describe("getIssue", () => {
     expect(mocks.mockOctokit.graphql).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    { reason: "30 seconds later", answer: issue42, later: 30_000 },
+    {
+      reason: "when GitHub gives no counts",
+      answer: () => {
+        const { data, ...rest } = issue42();
+        return { ...rest, data: { ...data, issue_dependencies_summary: undefined } };
+      },
+      later: 0,
+    },
+  ])("asks GitHub again $reason (#184)", async ({ answer, later }) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => void vi.useRealTimers());
+    mocks.mockOctokit.request.mockImplementation(async () => answer());
+    mocks.mockOctokit.graphql
+      .mockResolvedValueOnce(relationships())
+      .mockResolvedValueOnce(relationships({ blockedBy: [related(7)] }));
+
+    expect((await getIssue({ externalId: "foo/bar#42" })).blockedBy).toEqual([]);
+    vi.setSystemTime(Date.now() + later);
+    expect((await getIssue({ externalId: "foo/bar#42" })).blockedBy).toEqual(["foo/bar#7"]);
+  });
+
   it("names an open blocker that is on a later page (#184)", async () => {
     mocks.mockOctokit.graphql
       .mockResolvedValueOnce(
         relationships({
           blockedBy: [related(7, { state: "CLOSED" })],
           blocking: [related(99)],
+          open: 1,
           after: "page-2",
         }),
       )
@@ -179,8 +219,20 @@ describe("getIssue", () => {
     expect((await getIssue({ externalId: "foo/bar#42" })).blockedBy).toEqual(["foo/bar#7"]);
   });
 
+  it("names the blocker of a transferred issue by the repository that it is in now (#184)", async () => {
+    // GitHub answers for foo/bar#42 with the issue foo/new#3, which foo/new#7 blocks.
+    mocks.mockOctokit.graphql.mockResolvedValueOnce(
+      relationships({ blockedBy: [related(7, { repo: "foo/new" })] }),
+    );
+
+    expect((await getIssue({ externalId: "foo/bar#42" })).blockedBy).toEqual(["foo/new#7"]);
+  });
+
   it("gives a pull request no blocker, because it has no such relationship (#184)", async () => {
-    mocks.mockOctokit.graphql.mockResolvedValueOnce({ node: {} });
+    mocks.mockOctokit.graphql.mockResolvedValueOnce({
+      repository: { nameWithOwner: "foo/bar" },
+      node: {},
+    });
 
     const issue = await getIssue({ externalId: "foo/bar#42" });
 

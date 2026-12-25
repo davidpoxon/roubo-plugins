@@ -206,9 +206,9 @@ const BLOCKING_NODES = `nodes {
         }`;
 
 /**
- * Name a related issue by its external id. An issue of the same repository as the
- * issue that was read gets the name `repoFullName` that the user gave the
- * repository, which GitHub can spell in another way or have renamed.
+ * Name a related issue by its external id. `nameWithOwner` is the name that GitHub
+ * has for `repoFullName`. The user can spell it in another way or have the name of
+ * before a rename, and an issue of that repository keeps the name of the user.
  */
 function idOfRelated(repoFullName: string, nameWithOwner: string | undefined) {
   return (node: RelatedIssueNode): string =>
@@ -243,11 +243,13 @@ function buildBlockingQuery(issueNumbers: number[]): string {
   }`;
 }
 
-const ISSUE_BLOCKING_QUERY = `query($id: ID!, $after: String) {
+// A page of 25 costs 3 points of the rate limit, and holds every blocker of most issues.
+const ISSUE_BLOCKING_QUERY = `query($owner: String!, $repo: String!, $id: ID!, $after: String) {
+    repository(owner: $owner, name: $repo) { nameWithOwner }
     node(id: $id) {
       ... on Issue {
-        repository { nameWithOwner }
-        blockedBy(first: 10, after: $after) {
+        issueDependenciesSummary { blockedBy }
+        blockedBy(first: 25, after: $after) {
           ${BLOCKED_BY_NODES}
           pageInfo { hasNextPage endCursor }
         }
@@ -261,11 +263,13 @@ const ISSUE_BLOCKING_QUERY = `query($id: ID!, $after: String) {
 /**
  * The open issues that block one issue, and the ones that it blocks, as external
  * ids. Roubo refuses the start of a bench and the sign-off of a batch on this
- * answer, so it has every blocker, and a failed read is an error.
+ * answer, so it has every blocker, and a failed read is an error. GitHub leaves out
+ * a blocker that the token cannot read, but it counts it: then the read failed too.
  *
  * Roubo can ask for the same issues again and again, so an answer is kept for 30
- * seconds, but only while the counts in `raw` stay the same: a blocker that is
- * added or closed at GitHub changes them.
+ * seconds, but only while the counts in `raw` stay the same. A blocker of the issue
+ * that is added or closed at GitHub changes them. A blocker of a blocker does not,
+ * so its name can be 30 seconds old.
  */
 export async function fetchIssueBlocking(
   repoFullName: string,
@@ -277,30 +281,39 @@ export async function fetchIssueBlocking(
     { data: IssueBlockingResult; timestamp: number } | undefined;
   if (counts && cached && Date.now() - cached.timestamp < CACHE_TTL) return cached.data;
 
+  const { owner, repo } = parseRepo(repoFullName);
   const readPage = async (after: string | null) => {
     const { data } = await githubRequest<IssueBlockingResponse>({
       kind: "graphql",
       query: ISSUE_BLOCKING_QUERY,
-      variables: { id: raw.node_id, after },
+      variables: { owner, repo, id: raw.node_id, after },
       opName: "issueBlocking",
     });
     if (!data.node) throw new Error(`GitHub has no issue with the id ${raw.node_id}`);
-    return data.node;
+    return { repository: data.repository, issue: data.node };
   };
 
-  const issue = await readPage(null);
+  let { repository, issue } = await readPage(null);
+  const blocking = issue.blocking?.nodes ?? [];
   const blockers = [...(issue.blockedBy?.nodes ?? [])];
-  let page = issue.blockedBy?.pageInfo;
-  while (page?.hasNextPage) {
-    const next = (await readPage(page.endCursor)).blockedBy;
-    blockers.push(...(next?.nodes ?? []));
-    page = next?.pageInfo;
+  while (issue.blockedBy?.pageInfo.hasNextPage) {
+    ({ repository, issue } = await readPage(issue.blockedBy.pageInfo.endCursor));
+    blockers.push(...(issue.blockedBy?.nodes ?? []));
   }
 
-  const idOf = idOfRelated(repoFullName, issue.repository?.nameWithOwner);
+  const open = issue.issueDependenciesSummary?.blockedBy ?? 0;
+  const read = blockers.filter((blocker) => blocker.state === "OPEN").length;
+  if (read < open) {
+    throw new Error(
+      `GitHub counts ${open} open blockers of ${formatIssueExternalId(repoFullName, raw.number)}, ` +
+        `and this token can read only ${read} of them`,
+    );
+  }
+
+  const idOf = idOfRelated(repoFullName, repository.nameWithOwner);
   const result: IssueBlockingResult = {
     blockedBy: flattenBlockers(blockers, idOf),
-    blocks: openBlocks(issue.blocking?.nodes ?? [], idOf),
+    blocks: openBlocks(blocking, idOf),
   };
   blockingCache.set(cacheKey, { data: result, timestamp: Date.now() });
   pruneCache(blockingCache);

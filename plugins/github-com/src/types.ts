@@ -103,8 +103,9 @@ export interface BlockingRelationshipsResult {
  * pull request, which has no such relationship, and is null for an unknown id.
  */
 export interface IssueBlockingResponse {
+  repository: { nameWithOwner: string };
   node: {
-    repository?: { nameWithOwner: string };
+    issueDependenciesSummary?: { blockedBy: number };
     blockedBy?: {
       nodes: BlockedByNode[];
       pageInfo: { hasNextPage: boolean; endCursor: string | null };
