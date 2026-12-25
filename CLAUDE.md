@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-This file holds three things: how to ask for a decision, what to do before a push, and how a `product-dev:deliver-next` run publishes and merges its layers in this repository. For each other rule of `roubo-plugins`, the `CLAUDE.md` of the meta-repository `davidpoxon/roubo-development` is the authority: the commits, the prose and a stack outside a `deliver-next` run. That repository holds this one as a submodule, so its file is one folder above the root of this repository. In a worktree in another place, read it with `gh`.
+This file holds four things: how to ask for a decision, what to do before a push, the cases, the gates and the commits of a `product-dev:deliver-next` run, and how such a run publishes and merges its layers in this repository. For each other rule of `roubo-plugins`, the `CLAUDE.md` of the meta-repository `davidpoxon/roubo-development` is the authority, such as for the prose and a stack outside a `deliver-next` run. That repository holds this one as a submodule, so its file is one folder above the root of this repository. In a worktree in another place, read it with `gh`.
 
 ## Decisions
 
@@ -24,6 +24,13 @@ No hook checks these steps.
 2. Get a review of the diff against its issue from a fresh reviewer that did not write the change, for example with `/code-review`. Fix each finding that is correct.
 3. After a new commit, get a review of the new changes only. A rebase that does not change the diff needs no new review.
 4. When a finding is about a layer below yours, do not fix it in your layer. Report it, and push your layer.
+
+## Cases, gates and commits of a `deliver-next` run
+
+- **Mark**: a test shows its case with the case id in its title, or in the title of a `describe` block around it.
+- **Evidence**: a test passes a case. The test names the case id as **Mark** says, and it runs and passes. A skipped test passes no case.
+- **Gate**: a gate runs the whole suite, `npm run test:plugins` and `npm test`, after the build of [Before you push](#before-you-push).
+- **Commits**: a coder stages each file by explicit path, adds no `Signed-off-by` line to a commit that an app writes, and names no tool as an author. [Merge a stack](#merge-a-stack) says where the sign-off of such a commit comes from.
 
 ## Stacked pull requests in a `deliver-next` run
 
