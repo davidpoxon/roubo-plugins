@@ -1,6 +1,15 @@
 # CLAUDE.md
 
-This file holds one thing: how a `product-dev:deliver-next` run publishes and merges its layers in this repository. For each other rule of `roubo-plugins`, the `CLAUDE.md` of the meta-repository `davidpoxon/roubo-development` is the authority: the checks, the review before a push, the commits, the prose and a stack outside a `deliver-next` run. That repository holds this one as a submodule, so its file is one folder above the root of this repository. In a worktree in another place, read it with `gh`.
+This file holds two things: what to do before a push, and how a `product-dev:deliver-next` run publishes and merges its layers in this repository. For each other rule of `roubo-plugins`, the `CLAUDE.md` of the meta-repository `davidpoxon/roubo-development` is the authority: the commits, the prose and a stack outside a `deliver-next` run. That repository holds this one as a submodule, so its file is one folder above the root of this repository. In a worktree in another place, read it with `gh`.
+
+## Before you push
+
+No hook checks these steps.
+
+1. Run `npm run build`, `npm run lint`, `npm run typecheck` and `npm run format:check`, and the tests that cover your change.
+2. Get a review of the diff against its issue from a fresh reviewer that did not write the change, for example with `/code-review`. Fix each finding that is correct.
+3. After a new commit, get a review of the new changes only. A rebase that does not change the diff needs no new review.
+4. When a finding is about a layer below yours, do not fix it in your layer. Report it, and push your layer.
 
 ## Stacked pull requests in a `deliver-next` run
 
