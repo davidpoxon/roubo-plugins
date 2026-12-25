@@ -52,6 +52,7 @@ runs:
 ```bash
 npm run build
 npm run lint
+npm run lint:manifest-defaults
 npm run typecheck
 npm run format:check
 npm run coverage
