@@ -15,7 +15,7 @@ export async function getIssue(params: { externalId: string }): Promise<Normaliz
 
   const { repoFullName, issueNumber } = parsed;
   const raw = await fetchIssueDetail(repoFullName, issueNumber);
-  const issue = rawToNormalizedIssue(raw, await fetchIssueBlocking(repoFullName, raw));
+  const issue = rawToNormalizedIssue(raw, await fetchIssueBlocking(repoFullName, issueNumber, raw));
   issue.externalId = formatIssueExternalId(repoFullName, issueNumber);
   return issue;
 }

@@ -219,13 +219,39 @@ describe("getIssue", () => {
     expect((await getIssue({ externalId: "foo/bar#42" })).blockedBy).toEqual(["foo/bar#7"]);
   });
 
-  it("names the blocker of a transferred issue by the repository that it is in now (#184)", async () => {
-    // GitHub answers for foo/bar#42 with the issue foo/new#3, which foo/new#7 blocks.
-    mocks.mockOctokit.graphql.mockResolvedValueOnce(
-      relationships({ blockedBy: [related(7, { repo: "foo/new" })] }),
-    );
+  // GitHub answers for foo/bar#42 with the issue that it is now, foo/new#3.
+  describe("for a transferred issue (#184)", () => {
+    const answer = (open: number) => {
+      const { repository, node } = relationships({
+        blockedBy: [related(7, { repo: "foo/new" })],
+        open,
+      });
+      return { repository, node: { ...node, repository: { nameWithOwner: "foo/new" } } };
+    };
 
-    expect((await getIssue({ externalId: "foo/bar#42" })).blockedBy).toEqual(["foo/new#7"]);
+    beforeEach(() => {
+      const { data, ...rest } = issue42(1);
+      mocks.mockOctokit.request.mockImplementation(async () => ({
+        ...rest,
+        data: { ...data, number: 3 },
+      }));
+    });
+
+    it("names a blocker by the repository that it is in now", async () => {
+      mocks.mockOctokit.graphql.mockResolvedValueOnce(answer(1));
+
+      expect((await getIssue({ externalId: "foo/bar#42" })).blockedBy).toEqual(["foo/new#7"]);
+      expect(mocks.mockOctokit.graphql).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ owner: "foo", repo: "bar", id: "I_42" }),
+      );
+    });
+
+    it("fails with the id that was asked for when a blocker cannot be read", async () => {
+      mocks.mockOctokit.graphql.mockResolvedValueOnce(answer(2));
+
+      await expect(getIssue({ externalId: "foo/bar#42" })).rejects.toThrow("of foo/bar#42,");
+    });
   });
 
   it("gives a pull request no blocker, because it has no such relationship (#184)", async () => {

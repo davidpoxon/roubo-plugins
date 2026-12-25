@@ -273,6 +273,7 @@ const ISSUE_BLOCKING_QUERY = `query($owner: String!, $repo: String!, $id: ID!, $
  */
 export async function fetchIssueBlocking(
   repoFullName: string,
+  issueNumber: number,
   raw: RawIssueDetail,
 ): Promise<IssueBlockingResult> {
   const counts = raw.issue_dependencies_summary;
@@ -305,7 +306,7 @@ export async function fetchIssueBlocking(
   const read = blockers.filter((blocker) => blocker.state === "OPEN").length;
   if (read < open) {
     throw new Error(
-      `GitHub counts ${open} open blockers of ${formatIssueExternalId(repoFullName, raw.number)}, ` +
+      `GitHub counts ${open} open blockers of ${formatIssueExternalId(repoFullName, issueNumber)}, ` +
         `and this token can read only ${read} of them`,
     );
   }
