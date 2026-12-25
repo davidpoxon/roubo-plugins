@@ -6,7 +6,7 @@ This file holds two things: what to do before a push, and how a `product-dev:del
 
 No hook checks these steps.
 
-1. Run `npm run build`, `npm run lint`, `npm run typecheck` and `npm run format:check`, and the tests that cover your change.
+1. Run `npm run build`, `npm run lint`, `npm run lint:manifest-defaults`, `npm run typecheck` and `npm run format:check`, and the tests that cover your change.
 2. Get a review of the diff against its issue from a fresh reviewer that did not write the change, for example with `/code-review`. Fix each finding that is correct.
 3. After a new commit, get a review of the new changes only. A rebase that does not change the diff needs no new review.
 4. When a finding is about a layer below yours, do not fix it in your layer. Report it, and push your layer.
