@@ -1,7 +1,7 @@
 import type { NormalizedIssue } from "@roubo/plugin-sdk";
 import { formatIssueExternalId, parseGithubExternalId } from "../shared/index.js";
 import { fetchSingleAlertAsIssue } from "../alerts-runtime.js";
-import { fetchBlockingRelationships, fetchIssueDetail } from "../github-fetchers.js";
+import { fetchIssueBlocking, fetchIssueDetail } from "../github-fetchers.js";
 import { rawToNormalizedIssue } from "../normalize.js";
 
 export async function getIssue(params: { externalId: string }): Promise<NormalizedIssue> {
@@ -15,16 +15,7 @@ export async function getIssue(params: { externalId: string }): Promise<Normaliz
 
   const { repoFullName, issueNumber } = parsed;
   const raw = await fetchIssueDetail(repoFullName, issueNumber);
-  const blocking = await fetchBlockingRelationships(repoFullName, [issueNumber]);
-
-  const issue = rawToNormalizedIssue(raw, {
-    blockedBy: (blocking.blockedBy[issueNumber] ?? []).map((b) =>
-      formatIssueExternalId(repoFullName, b.number),
-    ),
-    blocks: (blocking.blocks[issueNumber] ?? []).map((b) =>
-      formatIssueExternalId(repoFullName, b.number),
-    ),
-  });
+  const issue = rawToNormalizedIssue(raw, await fetchIssueBlocking(repoFullName, issueNumber, raw));
   issue.externalId = formatIssueExternalId(repoFullName, issueNumber);
   return issue;
 }

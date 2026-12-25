@@ -54,7 +54,7 @@ describe("listIssues", () => {
       repository: {
         issue_10: {
           blockedBy: {
-            nodes: [{ number: 11, title: "second", state: "OPEN" }],
+            nodes: [{ number: 11, state: "OPEN", repository: { nameWithOwner: "foo/bar" } }],
           },
           blocking: { nodes: [], pageInfo: { hasNextPage: false } },
         },
@@ -137,6 +137,56 @@ describe("listIssues", () => {
     const params = mocks.mockOctokit.request.mock.calls[0][1] as Record<string, unknown>;
     expect(params.sort).toBe("created");
     expect(params.direction).toBe("asc");
+  });
+
+  it("lists the issues with no blocker when their blockers cannot be read (#184)", async () => {
+    mocks.mockOctokit.request.mockResolvedValueOnce(
+      okResponse([
+        {
+          number: 10,
+          title: "first",
+          state: "open",
+          created_at: "x",
+          updated_at: "x",
+          html_url: "u",
+        },
+      ]),
+    );
+    mocks.mockOctokit.graphql.mockRejectedValueOnce(new Error("API rate limit exceeded"));
+
+    const result = await listIssues({ sources: REPO_SOURCES, cursor: null, pageSize: 50 });
+
+    expect(result.items).toMatchObject([{ externalId: "foo/bar#10", blockedBy: [], blocks: [] }]);
+  });
+
+  it("names a blocker of another repository by that repository (#184)", async () => {
+    mocks.mockOctokit.request.mockResolvedValueOnce(
+      okResponse([
+        {
+          number: 10,
+          title: "first",
+          state: "open",
+          created_at: "x",
+          updated_at: "x",
+          html_url: "u",
+        },
+      ]),
+    );
+    mocks.mockOctokit.graphql.mockResolvedValueOnce({
+      repository: {
+        nameWithOwner: "foo/bar",
+        issue_10: {
+          blockedBy: {
+            nodes: [{ number: 7, state: "OPEN", repository: { nameWithOwner: "foo/other" } }],
+          },
+          blocking: { nodes: [], pageInfo: { hasNextPage: false } },
+        },
+      },
+    });
+
+    const result = await listIssues({ sources: REPO_SOURCES, cursor: null, pageSize: 50 });
+
+    expect(result.items[0]?.blockedBy).toEqual(["foo/other#7"]);
   });
 
   it("falls back to the default updated/desc ordering when no sort is requested", async () => {
@@ -275,8 +325,8 @@ describe("listIssues", () => {
         issue_106: {
           blockedBy: {
             nodes: [
-              { number: 104, title: "WU-028", state: "OPEN" },
-              { number: 105, title: "WU-029", state: "OPEN" },
+              { number: 104, state: "OPEN", repository: { nameWithOwner: "davidpoxon/roubo" } },
+              { number: 105, state: "OPEN", repository: { nameWithOwner: "davidpoxon/roubo" } },
             ],
           },
           blocking: { nodes: [], pageInfo: { hasNextPage: false } },
@@ -288,7 +338,9 @@ describe("listIssues", () => {
         issue_5: {
           blockedBy: { nodes: [] },
           blocking: {
-            nodes: [{ number: 9, title: "Downstream", state: "OPEN" }],
+            nodes: [
+              { number: 9, state: "OPEN", repository: { nameWithOwner: "davidpoxon/other" } },
+            ],
             pageInfo: { hasNextPage: false },
           },
         },

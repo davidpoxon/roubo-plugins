@@ -6,7 +6,10 @@ import {
   rawToNormalizedComment,
   rawToNormalizedIssue,
 } from "../normalize.js";
-import type { BlockedByNode, BlockingNode, ProjectV2Data, RawIssue } from "../types.js";
+import type { BlockedByNode, ProjectV2Data, RawIssue, RelatedIssueNode } from "../types.js";
+
+const repository = { nameWithOwner: "foo/bar" };
+const idOf = (node: RelatedIssueNode) => `${node.repository.nameWithOwner}#${node.number}`;
 
 describe("normalize", () => {
   describe("rawToNormalizedIssue", () => {
@@ -108,28 +111,27 @@ describe("normalize", () => {
 
   describe("flattenBlockers", () => {
     it("walks up to depth 3 and skips closed/cycles", () => {
-      const cycleA: BlockedByNode = { number: 1, title: "A", state: "OPEN" };
+      const cycleA: BlockedByNode = { number: 1, state: "OPEN", repository };
       const cycleB: BlockedByNode = {
         number: 2,
-        title: "B",
         state: "OPEN",
+        repository,
         blockedBy: { nodes: [cycleA] },
       };
       cycleA.blockedBy = { nodes: [cycleB] };
-      const closed: BlockedByNode = { number: 3, title: "C", state: "CLOSED" };
-      const result = flattenBlockers([cycleA, closed], 3, new Set());
-      expect(result.map((r) => r.number)).toEqual([1, 2]);
+      const closed: BlockedByNode = { number: 3, state: "CLOSED", repository };
+      expect(flattenBlockers([cycleA, closed], idOf)).toEqual(["foo/bar#1", "foo/bar#2"]);
     });
   });
 
   describe("openBlocks", () => {
     it("returns only OPEN nodes", () => {
-      const nodes: BlockingNode[] = [
-        { number: 1, title: "a", state: "OPEN" },
-        { number: 2, title: "b", state: "CLOSED" },
-        { number: 3, title: "c", state: "OPEN" },
+      const nodes: RelatedIssueNode[] = [
+        { number: 1, state: "OPEN", repository },
+        { number: 2, state: "CLOSED", repository },
+        { number: 3, state: "OPEN", repository },
       ];
-      expect(openBlocks(nodes).map((n) => n.number)).toEqual([1, 3]);
+      expect(openBlocks(nodes, idOf)).toEqual(["foo/bar#1", "foo/bar#3"]);
     });
   });
 

@@ -20,6 +20,20 @@ export interface RawIssue {
   pull_request?: unknown;
 }
 
+/**
+ * One issue as `GET /issues/{number}` answers it: with its id for GraphQL, and with
+ * how many issues block it and how many it blocks, the open ones and all.
+ */
+export type RawIssueDetail = RawIssue & {
+  node_id: string;
+  issue_dependencies_summary?: {
+    blocked_by: number;
+    total_blocked_by: number;
+    blocking: number;
+    total_blocking: number;
+  };
+};
+
 export interface RawComment {
   id: number;
   body?: string | null;
@@ -54,34 +68,56 @@ export interface ProjectsResponse {
   user?: { projectsV2: { nodes: Array<{ number: number; title: string }> } };
 }
 
-export interface BlockedByNode {
+/** An issue of a blocking relationship. It can be in another repository. */
+export interface RelatedIssueNode {
   number: number;
-  title: string;
   state: string;
+  repository: { nameWithOwner: string };
+}
+
+export interface BlockedByNode extends RelatedIssueNode {
   blockedBy?: { nodes: BlockedByNode[] };
 }
 
-export interface BlockingNode {
-  number: number;
-  title: string;
-  state: string;
-}
-
+/** The blocking relationships of the issues of one repository, for a list. */
 export interface BlockingRelationshipsResponse {
-  repository: Record<
-    string,
+  repository: { nameWithOwner: string } & Record<
+    `issue_${number}`,
     | {
         blockedBy: { nodes: BlockedByNode[] };
-        blocking: { nodes: BlockingNode[]; pageInfo: { hasNextPage: boolean } };
+        blocking: { nodes: RelatedIssueNode[]; pageInfo: { hasNextPage: boolean } };
       }
     | null
     | undefined
   >;
 }
 
+/** For each issue number, the external ids of the open issues on each side. */
 export interface BlockingRelationshipsResult {
-  blockedBy: Record<number, Array<{ number: number; title: string }>>;
-  blocks: Record<number, Array<{ number: number; title: string }>>;
+  blockedBy: Record<number, string[]>;
+  blocks: Record<number, string[]>;
+}
+
+/**
+ * One page of the blocking relationships of one issue. `node` has no field for a
+ * pull request, which has no such relationship, and is null for an unknown id.
+ */
+export interface IssueBlockingResponse {
+  repository: { nameWithOwner: string };
+  node: {
+    issueDependenciesSummary?: { blockedBy: number };
+    blockedBy?: {
+      nodes: BlockedByNode[];
+      pageInfo: { hasNextPage: boolean; endCursor: string | null };
+    };
+    blocking?: { nodes: RelatedIssueNode[] };
+  } | null;
+}
+
+/** For one issue, the external ids of the open issues on each side. */
+export interface IssueBlockingResult {
+  blockedBy: string[];
+  blocks: string[];
 }
 
 export interface IssueTypeNode {

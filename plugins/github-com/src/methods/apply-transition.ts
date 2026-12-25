@@ -1,5 +1,5 @@
 import { parseGithubIssueExternalId } from "../shared/index.js";
-import { githubRequest, parseRepo } from "../github-request.js";
+import { blockingCache, githubRequest, parseRepo } from "../github-request.js";
 
 const TRANSITION_TO_STATE: Record<string, "closed" | "open"> = {
   close: "closed",
@@ -23,4 +23,6 @@ export async function applyTransition(params: {
     route: "PATCH /repos/{owner}/{repo}/issues/{issue_number}",
     params: { owner, repo, issue_number: issueNumber, state },
   });
+  // The issue can be a blocker of another one.
+  blockingCache.clear();
 }

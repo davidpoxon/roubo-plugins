@@ -3,6 +3,7 @@
 // keys, and pagination caps were kept as they were there, so the parity tests
 // (IP-TC-042, IP-TC-043) and behaviour under load carried over unchanged.
 
+import { formatIssueExternalId } from "./shared/index.js";
 import {
   CACHE_TTL,
   blockingCache,
@@ -18,6 +19,8 @@ import { flattenBlockers, openBlocks } from "./normalize.js";
 import type {
   BlockingRelationshipsResponse,
   BlockingRelationshipsResult,
+  IssueBlockingResponse,
+  IssueBlockingResult,
   IssueTypeNode,
   IssueTypesResponse,
   ProjectItemsResponse,
@@ -25,8 +28,10 @@ import type {
   ProjectsResponse,
   RawComment,
   RawIssue,
+  RawIssueDetail,
   RawRepo,
   RawUser,
+  RelatedIssueNode,
   SearchIssuesResult,
 } from "./types.js";
 
@@ -117,9 +122,9 @@ export async function fetchIssuesPage(
 export async function fetchIssueDetail(
   repoFullName: string,
   issueNumber: number,
-): Promise<RawIssue> {
+): Promise<RawIssueDetail> {
   const { owner, repo } = parseRepo(repoFullName);
-  const result = await githubRequest<RawIssue>({
+  const result = await githubRequest<RawIssueDetail>({
     kind: "rest",
     route: "GET /repos/{owner}/{repo}/issues/{issue_number}",
     params: { owner, repo, issue_number: issueNumber },
@@ -175,34 +180,56 @@ export async function fetchAssignees(repoFullName: string): Promise<string[]> {
 
 const BLOCKING_BATCH_SIZE = 20;
 
-function buildBlockingQuery(issueNumbers: number[]): string {
-  const issueAliases = issueNumbers
-    .map(
-      (n) => `
-    issue_${n}: issue(number: ${n}) {
-      blockedBy(first: 10) {
-        nodes {
+const RELATED_ISSUE_FIELDS = "number state repository { nameWithOwner }";
+
+// The two sides of a blocking relationship. A blocker brings its own blockers, two
+// levels down.
+const BLOCKED_BY_NODES = `nodes {
           ... on Issue {
-            number title state
+            ${RELATED_ISSUE_FIELDS}
             blockedBy(first: 10) {
               nodes {
                 ... on Issue {
-                  number title state
+                  ${RELATED_ISSUE_FIELDS}
                   blockedBy(first: 10) {
                     nodes {
-                      ... on Issue { number title state }
+                      ... on Issue { ${RELATED_ISSUE_FIELDS} }
                     }
                   }
                 }
               }
             }
           }
-        }
+        }`;
+const BLOCKING_NODES = `nodes {
+          ... on Issue { ${RELATED_ISSUE_FIELDS} }
+        }`;
+
+/**
+ * Name a related issue by its external id. `nameWithOwner` is the name that GitHub
+ * has for `repoFullName`. The user can spell it in another way or have the name of
+ * before a rename, and an issue of that repository keeps the name of the user.
+ */
+function idOfRelated(repoFullName: string, nameWithOwner: string | undefined) {
+  return (node: RelatedIssueNode): string =>
+    formatIssueExternalId(
+      node.repository.nameWithOwner === nameWithOwner
+        ? repoFullName
+        : node.repository.nameWithOwner,
+      node.number,
+    );
+}
+
+function buildBlockingQuery(issueNumbers: number[]): string {
+  const issueAliases = issueNumbers
+    .map(
+      (n) => `
+    issue_${n}: issue(number: ${n}) {
+      blockedBy(first: 10) {
+        ${BLOCKED_BY_NODES}
       }
       blocking(first: 100) {
-        nodes {
-          ... on Issue { number title state }
-        }
+        ${BLOCKING_NODES}
         pageInfo { hasNextPage }
       }
     }`,
@@ -210,11 +237,96 @@ function buildBlockingQuery(issueNumbers: number[]): string {
     .join("");
 
   return `query($owner: String!, $repo: String!) {
-    repository(owner: $owner, name: $repo) {${issueAliases}
+    repository(owner: $owner, name: $repo) {
+      nameWithOwner${issueAliases}
     }
   }`;
 }
 
+// A page of 25 costs 3 points of the rate limit, and holds every blocker of most issues.
+const ISSUE_BLOCKING_QUERY = `query($owner: String!, $repo: String!, $id: ID!, $after: String) {
+    repository(owner: $owner, name: $repo) { nameWithOwner }
+    node(id: $id) {
+      ... on Issue {
+        issueDependenciesSummary { blockedBy }
+        blockedBy(first: 25, after: $after) {
+          ${BLOCKED_BY_NODES}
+          pageInfo { hasNextPage endCursor }
+        }
+        blocking(first: 100) {
+          ${BLOCKING_NODES}
+        }
+      }
+    }
+  }`;
+
+/**
+ * The open issues that block one issue, and the ones that it blocks, as external
+ * ids. Roubo refuses the start of a bench and the sign-off of a batch on this
+ * answer, so it has every blocker, and a failed read is an error. GitHub leaves out
+ * a blocker that the token cannot read, but it counts it: then the read failed too.
+ *
+ * Roubo can ask for the same issues again and again, so an answer is kept for 30
+ * seconds, but only while the counts in `raw` stay the same. A blocker of the issue
+ * that is added or closed at GitHub changes them. A blocker of a blocker does not,
+ * so its name can be 30 seconds old.
+ */
+export async function fetchIssueBlocking(
+  repoFullName: string,
+  issueNumber: number,
+  raw: RawIssueDetail,
+): Promise<IssueBlockingResult> {
+  const counts = raw.issue_dependencies_summary;
+  const cacheKey = `${repoFullName}:${raw.node_id}:${JSON.stringify(counts)}`;
+  const cached = blockingCache.get(cacheKey) as
+    { data: IssueBlockingResult; timestamp: number } | undefined;
+  if (counts && cached && Date.now() - cached.timestamp < CACHE_TTL) return cached.data;
+
+  const { owner, repo } = parseRepo(repoFullName);
+  const readPage = async (after: string | null) => {
+    const { data } = await githubRequest<IssueBlockingResponse>({
+      kind: "graphql",
+      query: ISSUE_BLOCKING_QUERY,
+      variables: { owner, repo, id: raw.node_id, after },
+      opName: "issueBlocking",
+    });
+    if (!data.node) throw new Error(`GitHub has no issue with the id ${raw.node_id}`);
+    return { repository: data.repository, issue: data.node };
+  };
+
+  let { repository, issue } = await readPage(null);
+  const blocking = issue.blocking?.nodes ?? [];
+  const blockers = [...(issue.blockedBy?.nodes ?? [])];
+  while (issue.blockedBy?.pageInfo.hasNextPage) {
+    ({ repository, issue } = await readPage(issue.blockedBy.pageInfo.endCursor));
+    blockers.push(...(issue.blockedBy?.nodes ?? []));
+  }
+
+  const open = issue.issueDependenciesSummary?.blockedBy ?? 0;
+  const read = blockers.filter((blocker) => blocker.state === "OPEN").length;
+  if (read < open) {
+    throw new Error(
+      `GitHub counts ${open} open blockers of ${formatIssueExternalId(repoFullName, issueNumber)}, ` +
+        `and this token can read only ${read} of them`,
+    );
+  }
+
+  const idOf = idOfRelated(repoFullName, repository.nameWithOwner);
+  const result: IssueBlockingResult = {
+    blockedBy: flattenBlockers(blockers, idOf),
+    blocks: openBlocks(blocking, idOf),
+  };
+  blockingCache.set(cacheKey, { data: result, timestamp: Date.now() });
+  pruneCache(blockingCache);
+  return result;
+}
+
+/**
+ * The blocking relationships of the issues of a list. They only inform the reader
+ * of the list, so they can be 30 seconds old, an issue brings its first 10
+ * blockers, and a failed read gives empty lists. `fetchIssueBlocking` is for a
+ * decision.
+ */
 export async function fetchBlockingRelationships(
   repoFullName: string,
   issueNumbers: number[],
@@ -230,8 +342,8 @@ export async function fetchBlockingRelationships(
   }
 
   const { owner, repo } = parseRepo(repoFullName);
-  const blockedBy: Record<number, Array<{ number: number; title: string }>> = {};
-  const blocks: Record<number, Array<{ number: number; title: string }>> = {};
+  const blockedBy: Record<number, string[]> = {};
+  const blocks: Record<number, string[]> = {};
 
   try {
     // Process in batches to stay within GraphQL query complexity limits
@@ -244,15 +356,17 @@ export async function fetchBlockingRelationships(
         variables: { owner, repo },
         opName: "blockingRelationships",
       });
+      const { repository } = result.data;
+      const idOf = idOfRelated(repoFullName, repository.nameWithOwner);
       for (const issueNumber of batch) {
-        const issueData = result.data.repository[`issue_${issueNumber}`];
+        const issueData = repository[`issue_${issueNumber}`];
         if (!issueData) {
           blockedBy[issueNumber] = [];
           blocks[issueNumber] = [];
           continue;
         }
-        blockedBy[issueNumber] = flattenBlockers(issueData.blockedBy.nodes, 3, new Set());
-        blocks[issueNumber] = openBlocks(issueData.blocking.nodes);
+        blockedBy[issueNumber] = flattenBlockers(issueData.blockedBy.nodes, idOf);
+        blocks[issueNumber] = openBlocks(issueData.blocking.nodes, idOf);
         if (issueData.blocking.pageInfo.hasNextPage) {
           console.warn(
             `[github] issue #${issueNumber} blocks more than 100 issues; list is truncated`,

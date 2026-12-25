@@ -1,5 +1,5 @@
 import { parseGithubIssueExternalId } from "../shared/index.js";
-import { githubRequest, parseRepo } from "../github-request.js";
+import { blockingCache, githubRequest, parseRepo } from "../github-request.js";
 
 // Response of the node-id resolution query: one issue node id per aliased issue.
 interface ResolveNodeIdsResponse {
@@ -81,4 +81,5 @@ export async function addBlockedBy(params: {
     variables: { blockedId, blockerId },
     opName: "addBlockedBy",
   });
+  blockingCache.clear();
 }
