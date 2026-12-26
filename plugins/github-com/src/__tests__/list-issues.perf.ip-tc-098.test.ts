@@ -17,7 +17,7 @@
  *     coverage run. CI may opt in explicitly when collecting evidence.
  */
 
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test } from "vitest";
 import type { ConfiguredSource, FetchResult } from "@roubo/plugin-sdk";
 import { listIssues } from "../methods/list-issues.js";
 import { resetAlertsRuntime } from "../alerts-runtime.js";
@@ -228,11 +228,3 @@ test.runIf(RUN)(
   },
   120_000,
 );
-
-describe("IP-TC-098 harness (smoke)", () => {
-  test.runIf(!RUN)("is skipped unless RUN_PERF_HARNESS=1", () => {
-    // Sentinel so the file always contributes one passing assertion under the
-    // default coverage run (vitest fails files with zero discovered tests).
-    expect(RUN).toBe(false);
-  });
-});

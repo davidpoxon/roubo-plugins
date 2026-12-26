@@ -22,7 +22,7 @@
  *   - Gated on `RUN_PERF_HARNESS=1`.
  */
 
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test } from "vitest";
 import type { ConfiguredSource, FetchResult } from "@roubo/plugin-sdk";
 import { listIssues } from "../methods/list-issues.js";
 import { resetAlertsRuntime } from "../alerts-runtime.js";
@@ -263,9 +263,3 @@ test.runIf(RUN)(
   },
   120_000,
 );
-
-describe("IP-TC-107 harness (smoke)", () => {
-  test.runIf(!RUN)("is skipped unless RUN_PERF_HARNESS=1", () => {
-    expect(RUN).toBe(false);
-  });
-});

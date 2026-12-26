@@ -28,8 +28,8 @@ No hook checks these steps.
 ## Cases, gates and commits of a `deliver-next` run
 
 - **Mark**: a test shows its case with the case id in its title, or in the title of a `describe` block around it.
-- **Evidence**: a test passes a case. The test names the case id as **Mark** says, and it runs and passes. A skipped test passes no case.
-- **Gate**: a gate runs the whole suite, `npm run test:plugins` and `npm test`, after the build of [Before you push](#before-you-push).
+- **Evidence**: a case passes when each test that names its id as **Mark** says passes in the gate. A test that is skipped in one run must pass in another one. When one of them did not run, the case is undecided, also when another one passed.
+- **Gate**: after the build of [Before you push](#before-you-push), a gate runs the whole suite, `npm run test:plugins` and `npm test`, and then `npm run test:perf` with nothing beside it, because it measures time. `npm run test:plugins` skips the budget tests of the `.perf.` and `.scale.` files.
 - **Commits**: a coder stages each file by explicit path, adds no `Signed-off-by` line to a commit that an app writes, and names no tool as an author. [Merge a stack](#merge-a-stack) says where the sign-off of such a commit comes from.
 
 ## Stacked pull requests in a `deliver-next` run
