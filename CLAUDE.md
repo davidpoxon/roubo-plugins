@@ -43,6 +43,14 @@ Each brief gives the stack position of its unit. For each position, first do the
 1. Push your own branch only, after its review.
 2. Open the pull request, ready and not draft, with the base that the brief names. Give it a conventional title, such as `fix(codex): keep the sandbox flag`. The title becomes the subject of the squash commit, and `gh stack link` makes a title from the branch name when it opens the pull request itself.
 
+The layer below can merge while you work, and its branch can then be deleted. So read its state before you open your pull request, and again before a link:
+
+```bash
+gh pr view <number or branch of the layer below> --json state --jq .state
+```
+
+When it prints `MERGED`, the rule of `lowest` holds for your layer, whatever position the brief gives. Open your pull request on `main` in place of the base that the brief names. When it is open already, make sure that its base is now `main`. Run no link, and do not rebase: the kernel moves your layer. This is no failed link, so report no finding for it.
+
 Then do the step of the position:
 
 - **`lowest`**: do nothing more. The layer is a plain pull request.
@@ -60,7 +68,7 @@ Then do the step of the position:
 
   When another layer is the last number, run no link, because the command would move your pull request onto that layer. Report it as a failed link.
 
-  When the command prints nothing, make the stack on the base of the stack that the brief names. Give each open layer in order, from the one whose base is that branch up to yours. `gh pr view <number> --json baseRefName` shows the base of a layer. When the layer below stands on the base of the stack, the list is only that layer and yours:
+  When the command prints nothing, make the stack on the base of the stack that the brief names. When that base is the branch of a merged pull request, use `main` in its place. Give each open layer in order, from the one whose base is that branch up to yours. `gh pr view <number> --json baseRefName` shows the base of a layer. When the layer below stands on the base of the stack, the list is only that layer and yours:
 
   ```bash
   gh stack link --base <base of the stack> <lowest layer> ... <number of the layer below> <your number>
