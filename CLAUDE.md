@@ -49,7 +49,7 @@ The layer below can merge while you work, and its branch can then be deleted. So
 gh pr view <number or branch of the layer below> --json state --jq .state
 ```
 
-When it prints `MERGED`, the rule of `lowest` holds for your layer, whatever position the brief gives. Open your pull request on `main` in place of the base that the brief names. When it is open already, make sure that its base is now `main`. Run no link, and do not rebase: the kernel moves your layer. This is no failed link, so report no finding for it.
+When it prints `MERGED`, the rule of `lowest` holds for your layer, whatever position the brief gives. Open your pull request on `main` in place of the base that the brief names. When it is open already, GitHub changes its base to `main` itself, so do not edit the base. Run no link, and do not rebase: the kernel moves your layer. This is no failed link, so report no finding for it.
 
 Then do the step of the position:
 
@@ -86,7 +86,7 @@ Then do the step of the position:
 
 Name pull requests by number in a link, never by branch. A link pushes each branch that it names, and the branch of the layer below is not yours to push.
 
-When a link fails, do not try another stack command. Make sure that your pull request still has the base that the brief names. The unit is then complete without the link. Report the words of the failure as a finding with the severity `low`.
+When a link fails, do not try another stack command. Read the state of the layer below again: when it is `MERGED`, the rule above for a merged layer holds in place of this paragraph. Else make sure that your pull request still has the base that the brief names. The unit is then complete without the link. Report the words of the failure as a finding with the severity `low`.
 
 `gh stack link` is the only stack command of a `deliver-next` run. Run no other `gh stack` command, also when the `gh-stack` skill tells you to.
 
