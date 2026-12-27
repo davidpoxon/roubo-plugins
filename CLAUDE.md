@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-This file holds four things: how to ask for a decision, what to do before a push, the cases, the gates and the commits of a `product-dev:deliver-next` run, and how such a run publishes and merges its layers in this repository. For each other rule of `roubo-plugins`, the `CLAUDE.md` of the meta-repository `davidpoxon/roubo-development` is the authority, such as for the prose and a stack outside a `deliver-next` run. That repository holds this one as a submodule, so its file is one folder above the root of this repository. In a worktree in another place, read it with `gh`.
+This file holds four things: how to ask for a decision, what to do before a push, the cases, the gates and the commits of a `product-dev:deliver-spec` run (`deliver-next` is an alias of `deliver-spec`), and how such a run publishes and merges its layers in this repository. For each other rule of `roubo-plugins`, the `CLAUDE.md` of the meta-repository `davidpoxon/roubo-development` is the authority, such as for the prose and a stack outside a `deliver-spec` run. That repository holds this one as a submodule, so its file is one folder above the root of this repository. In a worktree in another place, read it with `gh`.
 
 ## Decisions
 
@@ -25,14 +25,14 @@ No hook checks these steps.
 3. After a new commit, get a review of the new changes only. A rebase that does not change the diff needs no new review.
 4. When a finding is about a layer below yours, do not fix it in your layer. Report it, and push your layer.
 
-## Cases, gates and commits of a `deliver-next` run
+## Cases, gates and commits of a `deliver-spec` run
 
 - **Mark**: a test shows its case with the case id in its title, or in the title of a `describe` block around it.
 - **Evidence**: a case passes when each test that names its id as **Mark** says passes in the gate. A test that is skipped in one run must pass in another one. When a case has no such test, or when one of them did not run, the case is undecided, also when another one passed.
 - **Gate**: after the build of [Before you push](#before-you-push), a gate runs the whole suite, `npm run test:plugins` and `npm test`, and then `npm run test:perf` with nothing beside it, because it measures time. `npm run test:plugins` skips the budget tests of the `.perf.` and `.scale.` files.
 - **Commits**: a coder stages each file by explicit path, adds no `Signed-off-by` line to a commit that an app writes, and names no tool as an author. [Merge a stack](#merge-a-stack) says where the sign-off of such a commit comes from.
 
-## Stacked pull requests in a `deliver-next` run
+## Stacked pull requests in a `deliver-spec` run
 
 The kernel decides what a layer builds on and when it moves. The coder makes the GitHub stack, and the operator merges it.
 
@@ -80,7 +80,7 @@ Name pull requests by number in a link, never by branch. A link pushes each bran
 
 When a link fails, do not try another stack command. Make sure that your pull request still has the base that the brief names. The unit is then complete without the link. Report the words of the failure as a finding with the severity `low`.
 
-`gh stack link` is the only stack command of a `deliver-next` run. Run no other `gh stack` command, also when the `gh-stack` skill tells you to.
+`gh stack link` is the only stack command of a `deliver-spec` run. Run no other `gh stack` command, also when the `gh-stack` skill tells you to.
 
 ### Merge a stack
 
