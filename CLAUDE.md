@@ -84,4 +84,13 @@ When a link fails, do not try another stack command. Make sure that your pull re
 
 ### Merge a stack
 
-No agent merges. The merge notice of the kernel names the highest layer to merge from. The operator runs `/review-gate:merge-stack` for the pull request of that layer, and then runs the command that it prints. That command merges the ready layers from the lowest one up. An app writes the commits of a layer, so the command must hold `--signoff`: the maintainer gives the DCO sign-off in each squash commit (see [CONTRIBUTING.md](./CONTRIBUTING.md)).
+No agent merges. The merge notice of the kernel names the highest layer to merge from. The operator merges the pull request of that layer on GitHub. When the layers are linked, that merge also takes each layer of the stack below it. An app writes the commits of a layer, so the maintainer gives the DCO sign-off in each squash commit (see [CONTRIBUTING.md](./CONTRIBUTING.md)).
+
+First make sure that the layers are linked, because a unit can be complete without its link:
+
+```bash
+gh api "repos/davidpoxon/roubo-plugins/stacks?pull_request=<number that the notice names>" --jq '.[] | "stack \(.number) on \(.base.ref): \([.pull_requests[].number] | join(" "))"'
+```
+
+- When the stack is on `main` and holds each layer that the notice lists up to that number, merge the pull request that the notice names.
+- In each other case, merge the lowest layer first, and merge each next one only when its base is `main`. A merge of a pull request on the branch of another layer puts its change into that branch and not into `main`.
