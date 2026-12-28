@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-This file holds four things: how to ask for a decision, what to do before a push, the cases, the gates and the commits of a `product-dev:deliver-spec` run (`deliver-next` is an alias of `deliver-spec`), and how such a run publishes and merges its layers in this repository. For each other rule of `roubo-plugins`, the `CLAUDE.md` of the meta-repository `davidpoxon/roubo-development` is the authority, such as for the prose and a stack outside a `deliver-spec` run. That repository holds this one as a submodule, so its file is one folder above the root of this repository. In a worktree in another place, read it with `gh`.
+This file holds four things: how to ask for a decision, what to do before a push, the cases, the gates and the commits of a `product-dev:deliver-spec` run, and how such a run publishes and merges its layers in this repository. For each other rule of `roubo-plugins`, the `CLAUDE.md` of the meta-repository `davidpoxon/roubo-development` is the authority, such as for the prose and a stack outside a `deliver-spec` run. That repository holds this one as a submodule, so its file is one folder above the root of this repository. In a worktree in another place, read it with `gh`.
 
 ## Decisions
 
