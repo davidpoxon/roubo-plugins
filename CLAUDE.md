@@ -15,21 +15,26 @@ When a decision is the user's to make, ask it with `AskUserQuestion`, at any poi
 - A note that asks for no choice (a risk, a limit, an observation) stays in the report, not in a question.
 - An agent without `AskUserQuestion` (a subagent, or a headless `claude -p` run) does not make the decision itself. It returns each decision in its final report as a question. The question has two to four options, a short consequence for each, and the recommended option first, with the reason for it. A calling session then asks the user with `AskUserQuestion`. A headless run leaves the questions in its output for the person who ran it.
 - When an agent file, a brief or a skill says who makes a decision, or how to ask it, follow that instead. This includes a skill that needs a typed answer, or a question copied with no change.
+- Create an issue for a defect or a follow-up that the current task does not fix, after the user accepts it. First search the open issues for the same subject. Give it a conventional title, one label for its kind (`bug`, `enhancement` or `documentation`), and a body with these sections: `## Objective`, `## Context`, `## Acceptance Criteria`, `## Out of Scope`, `## Technical Notes` and `## Source`.
 
 ## Before you push
 
 No hook checks these steps.
 
-1. Run `npm run build`, `npm run lint`, `npm run lint:manifest-defaults`, `npm run typecheck` and `npm run format:check`, and the tests that cover your change.
+1. Run `npm run build`, `npm run lint`, `npm run lint:manifest-defaults`, `npm run typecheck` and `npm run format:check`, and then the required test run: `npm run test:plugins` and `npm test`. Each of these commands takes seconds, so they fit the 600 seconds of one tool call.
+   - The targeted run, while you work, is `npx vitest run --changed origin/main`, which selects the tests that import a changed file. For a change under `scripts/release/`, it is `npm test`. Each targeted run includes the cross-cutting set: `npm run lint:manifest-defaults`, `npm run typecheck` and `npm run lint`.
+   - The broad run is all of step 1, one time after the last review fix and before the push. Before the review, the targeted run is enough. CI runs the same checks on the pull request.
 2. Get a review of the diff against its issue from a fresh reviewer that did not write the change, for example with `/code-review`. Fix each finding that is correct.
 3. After a new commit, get a review of the new changes only. A rebase that does not change the diff needs no new review.
+   - After a fix that a review asks for, do the targeted run again for the files of the fix.
+   - After a rebase with no conflict, run no test when the pull request has checks. After a rebase with a conflict, run the tests of the files that you resolved.
 4. When a finding is about a layer below yours, do not fix it in your layer. Report it, and push your layer.
 
 ## Cases, gates and commits of a `deliver-spec` run
 
 - **Mark**: a test shows its case with the case id in its title, or in the title of a `describe` block around it.
 - **Evidence**: a case passes when each test that names its id as **Mark** says passes in the gate. A test that is skipped in one run must pass in another one. When a case has no such test, or when one of them did not run, the case is undecided, also when another one passed.
-- **Gate**: after the build of [Before you push](#before-you-push), a gate runs the whole suite, `npm run test:plugins` and `npm test`, and then `npm run test:perf` with nothing beside it, because it measures time. `npm run test:plugins` skips the budget tests of the `.perf.` and `.scale.` files.
+- **Gate**: this run is for the verifier. A coder follows [Before you push](#before-you-push): the targeted run while it works and after a review fix, and the broad run one time after the last review fix and before the push. After the build of that section, a gate runs the whole suite, `npm run test:plugins` and `npm test`, and then `npm run test:perf` with nothing beside it, because it measures time. `npm run test:plugins` skips the budget tests of the `.perf.` and `.scale.` files.
 - **Commits**: a coder stages each file by explicit path, adds no `Signed-off-by` line to a commit that an app writes, and names no tool as an author. [Merge a stack](#merge-a-stack) says where the sign-off of such a commit comes from.
 
 ## Stacked pull requests in a `deliver-spec` run
