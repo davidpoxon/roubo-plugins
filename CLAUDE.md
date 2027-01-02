@@ -26,6 +26,7 @@ No hook checks these steps.
    - The broad run is all of step 1, one time after the last review fix and before the push. Before the review, the targeted run is enough. CI runs the same checks on the pull request.
 2. Get a review of the diff against its issue from a fresh reviewer that did not write the change, for example with `/code-review`. Fix each finding that is correct.
 3. After a new commit, get a review of the new changes only. A rebase that does not change the diff needs no new review.
+   - A layer of a `deliver-spec` run with 1000 or more changed lines gets a second full review before its first push. Count the insertions and the deletions of `git diff --shortstat origin/<base of your pull request>...HEAD` after you fix the findings of the first review. The second review takes the place of a review of those fixes. It is also due when the first review found nothing. A new reviewer reads the whole diff one time and runs no test suite. After that review, only new changes get a review. A layer that is already pushed gets no second full review, also not after a move or a rework.
    - After a fix that a review asks for, do the targeted run again for the files of the fix.
    - After a rebase with no conflict, run no test when the pull request has checks. After a rebase with a conflict, run the tests of the files that you resolved.
 4. When a finding is about a layer below yours, do not fix it in your layer. Report it, and push your layer.
